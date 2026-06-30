@@ -10,13 +10,14 @@ using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Database
 var connectionString = builder.Configuration.GetConnectionString("Default")!;
 var isProduction = builder.Environment.IsProduction();
 
 if (isProduction)
     builder.Services.AddDbContext<ApplicationDbContext>(opt =>
-        opt.UseNpgsql(connectionString));
+        opt.UseNpgsql(connectionString)
+           .ConfigureWarnings(w =>
+               w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning)));
 else
     builder.Services.AddDbContext<ApplicationDbContext>(opt =>
         opt.UseSqlite(connectionString));
@@ -24,7 +25,6 @@ else
 builder.Services.AddScoped<IApplicationDbContext>(p =>
     p.GetRequiredService<ApplicationDbContext>());
 
-// Identity
 builder.Services.AddIdentity<IdentityUser, IdentityRole>(opt =>
 {
     opt.Password.RequireDigit = false;
@@ -36,7 +36,6 @@ builder.Services.AddIdentity<IdentityUser, IdentityRole>(opt =>
 .AddEntityFrameworkStores<ApplicationDbContext>()
 .AddDefaultTokenProviders();
 
-// JWT
 var jwtKey = builder.Configuration["Jwt:Key"]!;
 builder.Services
     .AddAuthentication(opt =>
@@ -59,11 +58,9 @@ builder.Services
         };
     });
 
-// Repositories
 builder.Services.AddScoped<IBookRepository, BookRepository>();
 builder.Services.AddScoped<IOrderRepository, OrderRepository>();
 
-// MediatR
 builder.Services.AddMediatR(cfg =>
     cfg.RegisterServicesFromAssembly(
         typeof(Bookstore.Application.Books.Commands.CreateBook.CreateBookHandler).Assembly));
@@ -74,7 +71,6 @@ builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
-// Auto migrate
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
